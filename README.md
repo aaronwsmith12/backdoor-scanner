@@ -13,6 +13,7 @@ The demo runs in your browser with WordPress Playground. Nothing is installed on
 - **Suspicious code.** Lines in uploads, themes and must-use plugins that use functions attackers rely on, like `eval` and `base64_decode`. Any PHP file in uploads is flagged, since that folder should only hold media.
 - **Core files.** Compares `wp-admin`, `wp-includes` and the root files with the official WordPress.org checksums. Flags files that were changed, are missing or shouldn't be there.
 - **Plugins.** Compares each plugin with its official file list on WordPress.org and flags changed, missing or extra files. Plugins that aren't on WordPress.org get the suspicious code check instead.
+- **SEO spam.** Hours where 20 or more posts, pages or products were created at once, links in content hidden with styles like `display:none` or `left:-9999px`, and `.htaccess` lines that show search engines different pages, send visitors to another site or load a PHP file on every request.
 
 ## What it can fix
 
@@ -27,7 +28,7 @@ Theme files don't have official checksums, so those still say "Reinstall the the
 
 ## What the demo site finds, and how to fix it
 
-The demo plants eight things that are common on real hacked sites. Several of them work together, which is also common.
+The demo plants nine things that are common on real hacked sites. Several of them work together, which is also common.
 
 ### 1. Rogue admin user
 `wp_sysadmin` was added days after the real admin. Attackers add an admin so they can get back in after the malware is removed.
@@ -88,6 +89,11 @@ One line was added to `wp-content/plugins/akismet/class.akismet.php`. The plugin
 wp plugin verify-checksums --all
 ```
 
+### 9. SEO spam
+24 "replica watches" posts were added within one hour. A link pushed 9999px off-screen was added to the "Hello world!" post. `.htaccess` got two lines that send Google and Bing to a spam site, while normal visitors still see the real one. That trick is called cloaking, and it's why owners often don't notice until their search results look wrong.
+
+**Fix:** Delete the spam posts in bulk from Posts. Open "Hello world!" with the Edit button, switch to the code editor and remove the hidden `<div>`. Take a copy of `.htaccess`, then delete the two lines the scanner lists. On a real site, also check Google Search Console for the spam URLs and ask Google to recrawl the cleaned pages.
+
 ### Cleaning up the demo with the buttons
 
 Order matters. Remove the code that loads or reschedules things before removing what it loads.
@@ -97,7 +103,7 @@ Order matters. Remove the code that loads or reschedules things before removing 
 3. **Remove** the `wp_sysadmin` admin.
 4. **Remove** the `wp_maintenance_check` cron job last. Real malware often schedules its job again if its code is still there.
 
-The theme's `functions.php` is the one finding the buttons can't fix. On a real site you'd reinstall the theme.
+The buttons don't fix the theme's `functions.php` or the SEO spam. On a real site you'd reinstall the theme, and the spam is cleaned up by hand as in section 9.
 
 ### After the cleanup
 - Find how they got in. Outdated plugins and reused passwords are the usual causes. Check the server access logs around the dates the bad files appeared.
@@ -118,7 +124,7 @@ The theme's `functions.php` is the one finding the buttons can't fix. On a real 
 
 ## Limits
 
-This is a quick first look, not a full malware scanner. It matches known function names, so heavily obfuscated code can get past it. Plugins that aren't on WordPress.org can only get the pattern check. A hacked site can also hide things from code running inside it, so check from the server too.
+The SEO spam check only looks at posts, pages and products, and at the `.htaccess` file in the WordPress folder. Spam can also hide in other post types, in database options or in the server's own config. A burst of new posts can be a normal import, so look before deleting anything.
 
 The buttons fix what the scanner can prove. Restore only works for core files and plugins from WordPress.org, and only when the plugin's version is tagged there. Quarantine and Remove don't find anything new, so a clean scan after using them doesn't mean the site is clean. Take a backup before using any of them on a live site.
 

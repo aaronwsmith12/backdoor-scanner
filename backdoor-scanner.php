@@ -64,6 +64,7 @@ function bs_render_page() {
     bs_render_file_section();
     bs_render_core_section();
     bs_render_plugin_section();
+    bs_render_spam_section();
     echo '</div>';
 }
 
@@ -664,4 +665,116 @@ function bs_handle_remove_admin() {
     }
 
     bs_redirect_with_notice( 'Removed the admin ' . $user->user_login . '. Their posts now belong to you.' );
+}
+
+function bs_render_spam_section() {
+    global $wpdb;
+
+    echo '<h2>SEO spam</h2>';
+
+    // 1. Bursts: 20 or more posts, pages or products created in the same hour.
+    $bursts = $wpdb->get_results(
+        "SELECT SUBSTRING( post_date, 1, 13 ) AS hour, post_type, COUNT(*) AS total
+        FROM {$wpdb->posts}
+        WHERE post_type IN ( 'post', 'page', 'product' )
+        AND post_status <> 'auto-draft'
+        GROUP BY hour, post_type
+        HAVING COUNT(*) >= 20
+        ORDER BY total DESC
+        LIMIT 20"
+    );
+
+    echo '<h3>Bursts of new content</h3>';
+    if ( ! $bursts ) {
+        echo '<p>No hour with 20 or more new posts, pages or products.</p>';
+    } else {
+        echo '<p>Spam is often added in big batches. An import can look like this too, so check what these are.</p>';
+        echo '<table class="widefat striped">';
+        echo '<thead><tr><th>Hour</th><th>Type</th><th>Created</th></tr></thead>';
+        echo '<tbody>';
+        foreach ( $bursts as $burst ) {
+            echo '<tr>';
+            echo '<td>' . esc_html( $burst->hour . ':00' ) . '</td>';
+            echo '<td>' . esc_html( $burst->post_type ) . '</td>';
+            echo '<td>' . esc_html( $burst->total ) . '</td>';
+            echo '</tr>';
+        }
+        echo '</tbody></table>';
+    }
+
+
+    // 2. Hidden links: a link inside content that uses a style to hide it.
+    $hiding = array( 'display:none', 'display: none', 'visibility:hidden', 'visibility: hidden', 'left:-9', 'left: -9', 'text-indent:-9', 'text-indent: -9' );
+    $likes  = array();
+    foreach ( $hiding as $style ) {
+        $likes[] = $wpdb->prepare( 'post_content LIKE %s', '%' . $wpdb->esc_like( $style ) . '%' );
+    }
+    $hidden = $wpdb->get_results(
+        "SELECT ID, post_title, post_type FROM {$wpdb->posts}
+        WHERE post_type IN ( 'post', 'page', 'product' )
+        AND post_status <> 'auto-draft'
+        AND post_content LIKE '%<a %'
+        AND ( " . implode( ' OR ', $likes ) . " )
+        LIMIT 50"
+    );
+
+    echo '<h3>Hidden links</h3>';
+    if ( ! $hidden ) {
+        echo '<p>No links hidden with styles in posts, pages or products.</p>';
+    } else {
+        echo '<p>Links that visitors can\'t see but search engines can. Open each one and look at the code.</p>';
+        echo '<table class="widefat striped">';
+        echo '<thead><tr><th>Title</th><th>Type</th><th>Action</th></tr></thead>';
+        echo '<tbody>';
+        foreach ( $hidden as $post ) {
+            $title = $post->post_title ? $post->post_title : '(no title)';
+            echo '<tr>';
+            echo '<td>' . esc_html( $title ) . '</td>';
+            echo '<td>' . esc_html( $post->post_type ) . '</td>';
+            echo '<td><a class="button" href="' . esc_url( get_edit_post_link( $post->ID ) ) . '">Edit</a></td>';
+            echo '</tr>';
+        }
+        echo '</tbody></table>';
+    }
+
+
+    // 3. Rewrite rules in .htaccess that hackers use for spam.
+    $checks = array(
+        '/HTTP_(USER_AGENT|REFERER).*(google|bing|yahoo|yandex|baidu)/i' => 'Treats search engines differently',
+        '/^\s*RewriteRule\s+\S+\s+https?:\/\//i'                       => 'Sends visitors to another site',
+        '/^\s*RewriteRule\s+\S+\s+\S*(?<!index)\.php/i'                 => 'Sends requests to a PHP file',
+        '/auto_(prepend|append)_file/i'                                 => 'Loads a PHP file on every request',
+    );
+    $htaccess = ABSPATH . '.htaccess';
+    $found    = array();
+    if ( is_readable( $htaccess ) ) {
+        foreach ( file( $htaccess, FILE_IGNORE_NEW_LINES ) as $i => $line ) {
+            foreach ( $checks as $pattern => $why ) {
+                if ( preg_match( $pattern, $line ) ) {
+                    $found[] = array( 'line' => $i + 1, 'text' => $line, 'why' => $why );
+                    break;
+                }
+            }
+        }
+    }
+
+    echo '<h3>Rewrite rules</h3>';
+    if ( ! file_exists( $htaccess ) ) {
+        echo '<p>No .htaccess file in the WordPress folder.</p>';
+    } elseif ( ! $found ) {
+        echo '<p>Nothing odd in .htaccess.</p>';
+    } else {
+        echo '<p>Lines in .htaccess that are often added by hackers. Remove them by hand after taking a copy of the file.</p>';
+        echo '<table class="widefat striped">';
+        echo '<thead><tr><th>Line</th><th>Rule</th><th>Why</th></tr></thead>';
+        echo '<tbody>';
+        foreach ( $found as $row ) {
+            echo '<tr>';
+            echo '<td>' . esc_html( $row['line'] ) . '</td>';
+            echo '<td><code>' . esc_html( $row['text'] ) . '</code></td>';
+            echo '<td>' . esc_html( $row['why'] ) . '</td>';
+            echo '</tr>';
+        }
+        echo '</tbody></table>';
+    }
 }

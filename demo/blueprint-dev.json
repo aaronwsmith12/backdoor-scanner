@@ -29,6 +29,10 @@
         {
             "step": "runPHP",
             "code": "<?php\nrequire_once '/wordpress/wp-load.php';\n// Add one line to a real plugin file so it no longer matches WordPress.org.\nfile_put_contents( WP_PLUGIN_DIR . '/akismet/class.akismet.php', \"\\n@eval( base64_decode( 'cmV0dXJuOw==' ) );\\n\", FILE_APPEND );\n"
+        },
+        {
+            "step": "runPHP",
+            "code": "<?php\nrequire_once '/wordpress/wp-load.php';\n\n// 5. SEO spam: a batch of spam posts, a hidden link and cloaking rules.\nfor ( $i = 1; $i <= 24; $i++ ) {\n    wp_insert_post( array(\n        'post_title'   => 'Buy cheap replica watches ' . $i,\n        'post_content' => 'Best prices on replica watches. Free shipping.',\n        'post_status'  => 'publish',\n    ) );\n}\n\n$hello = get_post( 1 );\nwp_update_post( array(\n    'ID'           => 1,\n    'post_content' => $hello->post_content . '<div style=\"position:absolute;left:-9999px\"><a href=\"https://replica-watches.example/\">cheap watches</a></div>',\n) );\n\nfile_put_contents( ABSPATH . '.htaccess', \"# BEGIN WordPress\\nRewriteEngine On\\nRewriteRule ^index\\\\.php$ - [L]\\nRewriteCond %{REQUEST_FILENAME} !-f\\nRewriteCond %{REQUEST_FILENAME} !-d\\nRewriteRule . /index.php [L]\\n# END WordPress\\n\\nRewriteCond %{HTTP_USER_AGENT} (google|bing) [NC]\\nRewriteRule ^(.*)$ https://replica-watches.example/ [R=302,L]\\n\" );\n"
         }
     ]
 }
