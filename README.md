@@ -8,20 +8,21 @@ The demo runs in your browser with WordPress Playground. Nothing is installed on
 
 ## What it checks
 
-- **Admin users.** Every administrator with their email and sign-up date.
+- **Admin users.** Everyone who can control the site, including custom roles. Accounts that code is hiding from the Users page are marked.
 - **Scheduled tasks.** Every cron job, plus the function and file it runs.
-- **Suspicious code.** Lines in uploads, themes and must-use plugins that use functions attackers rely on, like `eval` and `base64_decode`. Any PHP file in uploads is flagged, since that folder should only hold media.
-- **Core files.** Compares `wp-admin`, `wp-includes` and the root files with the official WordPress.org checksums. Flags files that were changed, are missing or shouldn't be there.
-- **Plugins.** Compares each plugin with its official file list on WordPress.org and flags changed, missing or extra files. Plugins that aren't on WordPress.org get the suspicious code check instead.
-- **SEO spam.** Hours where 20 or more posts, pages or products were created at once, links in content hidden with styles like `display:none` or `left:-9999px`, and `.htaccess` lines that show search engines different pages, send visitors to another site or load a PHP file on every request.
+- **Suspicious code.** Lines in uploads, themes, must-use plugins, `wp-config.php` and the rest of `wp-content` that use functions attackers rely on, like `eval` and `base64_decode`. Any PHP file in uploads is flagged, since that folder should only hold media. So are `.htaccess` and `.user.ini` lines that make other files run as PHP. Every must-use plugin is listed, even if its code looks fine.
+- **Core files.** Compares `wp-admin`, `wp-includes` and the root files with the official WordPress.org checksums. Flags files that were changed, are missing or shouldn't be there, plus extra folders next to them that hold PHP.
+- **Plugins.** Compares each plugin with its official file list on WordPress.org and flags changed, missing or extra files. Plugins that can't be compared get the suspicious code check and are named in a warning. Files in the plugins folder that don't belong to any plugin are listed too.
+- **Not checked.** Folders the scanner couldn't read or that are links to somewhere else, so they don't look clean by mistake.
+- **SEO spam.** Hours where 20 or more posts, pages or products were created at once, links in content hidden with styles like `display:none`, `font-size:0` or `left:-9999px`, and `.htaccess` lines that show search engines different pages, send visitors to another site or load a PHP file on every request.
 
 ## What it can fix
 
-Each finding has a button next to it. Every button asks you to confirm first, and only admins can use them.
+Each finding has a button next to it. Every button asks you to confirm first, and only admins can use them. On multisite, only network admins can.
 
 - **Remove admin.** Deletes a rogue admin and gives their posts to you. You can't remove your own account.
 - **Remove cron job.** Deletes every scheduled run of that hook.
-- **Quarantine.** Moves an extra file into `wp-content/bs-quarantine/` as a `.txt` file so it can't run. Nothing is deleted, so you can look at it later.
+- **Quarantine.** Moves an extra file into a `bs-quarantine` folder in `wp-content` as a `.txt` file so it can't run. The folder name ends in random letters so nobody can guess its address. Nothing is deleted, so you can look at it later.
 - **Restore.** Downloads the official copy of a changed or missing core or plugin file from WordPress.org. It only writes the file if it matches the official checksum, and it saves the old version to quarantine first.
 
 Theme files don't have official checksums, so those still say "Reinstall the theme".
@@ -123,6 +124,10 @@ The buttons don't fix the theme's `functions.php` or the SEO spam. On a real sit
 - [ ] Run `wp core verify-checksums` and `wp plugin verify-checksums --all` on a schedule.
 
 ## Limits
+
+The scanner runs inside the site it checks, so malware that is already running can interfere with it. A clean result is a good sign, not proof. Compare with `wp core verify-checksums` or a scan from your host. It also can't verify its own main file.
+
+The suspicious code check looks for known tricks. New ones can get past it, and some normal plugins use the same functions.
 
 The SEO spam check only looks at posts, pages and products, and at the `.htaccess` file in the WordPress folder. Spam can also hide in other post types, in database options or in the server's own config. A burst of new posts can be a normal import, so look before deleting anything.
 
